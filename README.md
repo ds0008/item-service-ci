@@ -41,3 +41,25 @@ python -m pip install coverage==7.18.0
 python -m coverage run --source=. --omit='test_*.py' -m unittest -v
 python -m coverage report -m --fail-under=85
 ```
+
+## Recoverable deletion and listing
+
+Deletion is permanent by default. Admins can use
+`delete_item("b", actor="admin", soft_delete=True)` or pass `soft_delete=True`
+to DELETE to reserve the ID and record a UTC `deleted_at`. Ordinary reads and
+updates treat that item as missing. Only admins can list it with
+`include_deleted=True` or recover it with `restore_item("b", actor="admin")`.
+Both transitions increment the version and record an audit event. A permanent
+delete also removes a reserved item and cannot be undone.
+
+```python
+page = svc.list_items(actor="viewer", prefix="book", limit=10)
+if page:
+    following = svc.list_items(actor="viewer", prefix="book", limit=10, cursor=page[-1]["id"])
+```
+
+Collection GET accepts the same listing options. Results remain a list ordered
+by string ID. The cursor is an exclusive ID boundary, even if that ID has since
+been removed. Each page reads current data. The case-insensitive name prefix
+and visibility filters apply before the positive integer limit. Omit the limit
+to return all matching items.
